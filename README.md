@@ -54,9 +54,10 @@ Two more findings:
 | 5. Train | [`src/train.py`](src/train.py) | Splits by date, trains the baselines and LightGBM, saves the scores |
 | 6. Explain | [`src/explain.py`](src/explain.py) | Computes SHAP values for 50,000 Delta flights |
 | 7. Cluster | [`src/cluster_airports.py`](src/cluster_airports.py) | Groups the 165 busiest airports by how their delays behave, with scikit-learn K-Means |
+| 8. Regression | [`src/regression.py`](src/regression.py) | Predicts how many minutes late, and how much buffer covers 9 flights in 10, with scikit-learn gradient boosting |
 | Reporting | [`src/airports.py`](src/airports.py) | Adds each airport's name, city and map position from OurAirports (not a model input) |
 
-The notebooks walk through each step in plain language: [01 Explore](notebooks/01_explore.ipynb), [02 Features](notebooks/02_features.ipynb), [03 Model](notebooks/03_model.ipynb), [04 SHAP](notebooks/04_shap.ipynb), [05 Clustering](notebooks/05_clustering.ipynb).
+The notebooks walk through each step in plain language: [01 Explore](notebooks/01_explore.ipynb), [02 Features](notebooks/02_features.ipynb), [03 Model](notebooks/03_model.ipynb), [04 SHAP](notebooks/04_shap.ipynb), [05 Clustering](notebooks/05_clustering.ipynb), [06 Regression](notebooks/06_regression.ipynb).
 
 **The features**
 
@@ -111,6 +112,25 @@ Each of the 165 busiest airports (97% of flights) gets a profile from the traini
 
 ![Delta against all airlines in each airport group](reports/figures/cluster_delta.png)
 
+## How late? Delay minutes (regression)
+
+The main model answers yes or no: will the flight be 15+ minutes late? Regression predicts a number instead: how many minutes. Because delays are lopsided (the median flight arrives 4 minutes early, but 2% arrive 3+ hours late), three questions are asked, each with scikit-learn and each against the simplest guess. Test months, July – August 2026:
+
+| Question | scikit-learn model | Simple guess | Model |
+|---|---|---|---|
+| Typical delay (average miss, minutes) | `HistGradientBoostingRegressor`, absolute error | 30.8 (always 7 min early) | **29.4** |
+| Average delay (R², share of ups and downs explained) | `Ridge` 0.041; `HistGradientBoostingRegressor`, squared error | 0.00 (always the mean) | **0.063** |
+| 90% delay buffer (pinball loss, lower is better) | `HistGradientBoostingRegressor`, quantile loss | 14.8 (44 min for every flight) | **13.3** |
+
+- **The exact minutes are hard to predict, and that is the honest result.** The timetable explains about 6% of the variation in delay minutes. How late a late flight gets is mostly decided on the day.
+- **The buffer is the useful output.** It answers "how much slack covers 9 flights in 10?" for each flight. The tenth of flights with the smallest buffer needed 8 minutes; the tenth with the largest needed 142.
+- **It under-sizes summer buffers**, the same pattern as the classifier: it covered 89% of the safest flights but 83% of the riskiest, against a 90% aim.
+- **The aircraft's leg number drives the buffer most** (scikit-learn `permutation_importance`): each extra leg gives a delay more chances to build up. The model gives Delta a smaller buffer than the average airline at every hour of the day.
+
+Airports, airlines and aircraft types enter the models through scikit-learn's `TargetEncoder`, which is fitted on training flights with cross-fitting so a flight never sees its own delay.
+
+![Actual delay by model buffer group](reports/figures/regression_buffer_tenths.png)
+
 ## Power BI report
 
 One page, built for someone who runs flights rather than models. Pick an airline (it opens on Delta) and every number, chart and map follows.
@@ -163,19 +183,20 @@ py -3.11 -m venv .venv
 .venv\Scripts\python src\train.py
 .venv\Scripts\python src\explain.py
 .venv\Scripts\python src\cluster_airports.py
+.venv\Scripts\python src\regression.py
 .venv\Scripts\python src\airports.py
 ```
 
-The download takes about an hour (2.2 GB). Everything after it takes about 12 minutes on a 16 GB laptop. Then open the notebooks in order.
+The download takes about an hour (2.2 GB). Everything after it takes about 30 minutes on a 16 GB laptop (the regression step is about half of that). Then open the notebooks in order.
 
 ## Project structure
 
 ```
 data/raw/           BTS and FAA downloads (not tracked)
 data/processed/     cleaned Parquet files (not tracked)
-notebooks/          01_explore, 02_features, 03_model, 04_shap, 05_clustering
+notebooks/          01_explore, 02_features, 03_model, 04_shap, 05_clustering, 06_regression
 src/                the pipeline code
-models/             saved LightGBM models (not tracked)
+models/             saved LightGBM and scikit-learn models (not tracked)
 reports/            scores (metrics.csv) and feature importance
 reports/figures/    charts
 powerbi/            Power BI project and the small tables it reads
@@ -189,4 +210,4 @@ powerbi/            Power BI project and the small tables it reads
 
 ## Tools
 
-Python 3.11, pandas, scikit-learn (logistic regression, K-Means clustering, scaling, metrics), LightGBM, SHAP, matplotlib, Power BI.
+Python 3.11, pandas, scikit-learn (logistic regression, gradient boosting and Ridge regression, K-Means clustering, target encoding, permutation importance, metrics), LightGBM, SHAP, matplotlib, Power BI.
