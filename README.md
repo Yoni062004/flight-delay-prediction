@@ -53,9 +53,10 @@ Two more findings:
 | 4. Features | [`src/features.py`](src/features.py) | Builds 20 features from the schedule |
 | 5. Train | [`src/train.py`](src/train.py) | Splits by date, trains the baselines and LightGBM, saves the scores |
 | 6. Explain | [`src/explain.py`](src/explain.py) | Computes SHAP values for 50,000 Delta flights |
+| 7. Cluster | [`src/cluster_airports.py`](src/cluster_airports.py) | Groups the 165 busiest airports by how their delays behave, with scikit-learn K-Means |
 | Reporting | [`src/airports.py`](src/airports.py) | Adds each airport's name, city and map position from OurAirports (not a model input) |
 
-The notebooks walk through each step in plain language: [01 Explore](notebooks/01_explore.ipynb), [02 Features](notebooks/02_features.ipynb), [03 Model](notebooks/03_model.ipynb), [04 SHAP](notebooks/04_shap.ipynb).
+The notebooks walk through each step in plain language: [01 Explore](notebooks/01_explore.ipynb), [02 Features](notebooks/02_features.ipynb), [03 Model](notebooks/03_model.ipynb), [04 SHAP](notebooks/04_shap.ipynb), [05 Clustering](notebooks/05_clustering.ipynb).
 
 **The features**
 
@@ -88,6 +89,27 @@ SHAP can also explain one flight at a time. The model gave this Sunday evening f
 ![Why one flight was rated risky](reports/figures/shap_one_risky_flight.png)
 
 SHAP explains what the model learned. These are patterns, not proven causes.
+
+## Airport groups (clustering)
+
+Prediction is supervised: the model learns from flights whose outcome is known. Clustering is unsupervised: scikit-learn's K-Means looks at each airport's delay profile and groups similar airports on its own, without being told what the groups should be.
+
+Each of the 165 busiest airports (97% of flights) gets a profile from the training months only: its late rate before 10 AM, late morning, afternoon and evening, its size, and how much its late rate swings from month to month. `StandardScaler` puts those on one scale, `KMeans` finds four groups, and the silhouette score was used to compare group counts.
+
+![Airport groups by late rate through the day](reports/figures/cluster_profiles.png)
+
+| Group | Airports | Examples | Late before 10 AM | Late from 6 PM |
+|---|---|---|---|---|
+| Big hubs, evening build-up | 45 | Denver, Atlanta, Dallas/Fort Worth | 12% | 30% |
+| Delay-prone all day | 25 | Chicago O'Hare, LaGuardia, Detroit | 18% | 34% |
+| Steady, low delay | 56 | Salt Lake City, Portland, Washington Dulles | 10% | 23% |
+| Mid-size regional | 39 | Norfolk, Richmond, Des Moines | 14% | 26% |
+
+- **Delta's lead is not just its airports.** Inside every group, Delta runs about 4 to 7 points below the all-airline late rate, even though it flies a slightly larger share of its flights from the big hubs.
+- **The groups mostly hold in months they never saw.** Steady airports stay the calmest in the test months; in summer the big hubs catch up with the delay-prone group.
+- **Honest caveat:** the silhouette score is 0.23, so airports form a continuum rather than sharp types. The grouping is stable, though: reruns from 20 other random starts agree at 0.99 out of 1.
+
+![Delta against all airlines in each airport group](reports/figures/cluster_delta.png)
 
 ## Power BI report
 
@@ -140,6 +162,7 @@ py -3.11 -m venv .venv
 .venv\Scripts\python src\features.py
 .venv\Scripts\python src\train.py
 .venv\Scripts\python src\explain.py
+.venv\Scripts\python src\cluster_airports.py
 .venv\Scripts\python src\airports.py
 ```
 
@@ -150,7 +173,7 @@ The download takes about an hour (2.2 GB). Everything after it takes about 12 mi
 ```
 data/raw/           BTS and FAA downloads (not tracked)
 data/processed/     cleaned Parquet files (not tracked)
-notebooks/          01_explore, 02_features, 03_model, 04_shap
+notebooks/          01_explore, 02_features, 03_model, 04_shap, 05_clustering
 src/                the pipeline code
 models/             saved LightGBM models (not tracked)
 reports/            scores (metrics.csv) and feature importance
@@ -166,4 +189,4 @@ powerbi/            Power BI project and the small tables it reads
 
 ## Tools
 
-Python 3.11, pandas, scikit-learn, LightGBM, SHAP, matplotlib.
+Python 3.11, pandas, scikit-learn (logistic regression, K-Means clustering, scaling, metrics), LightGBM, SHAP, matplotlib, Power BI.

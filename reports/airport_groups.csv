@@ -1,0 +1,5 @@
+group,airports,median_departures_per_day,early_late_pct,midday_late_pct,afternoon_late_pct,evening_late_pct,monthly_swing_pts,test_months_late_pct,train_months_late_pct,validate_months_late_pct,example_airports
+"Big hubs, evening build-up",45,210.44,11.85,19.92,27.0,29.69,4.29,29.17,21.48,27.27,"DEN, ATL, DFW, PHX, LAX, CLT"
+Delay-prone all day,25,21.63,17.77,25.1,32.35,33.65,7.15,29.8,27.02,25.58,"ORD, LGA, DTW, FLL, BUF, GRR"
+"Steady, low delay",56,39.2,9.99,16.3,21.67,22.77,3.03,21.94,16.4,21.61,"SLC, PDX, IAD, SMF, SNA, SJC"
+Mid-size regional,39,17.95,14.16,18.67,24.89,26.27,4.8,23.77,19.87,21.87,"ORF, RIC, PSP, PVD, DSM, MSN"
